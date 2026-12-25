@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Visualizador Pentatónico de Guitarra</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Paleta papel viejo / pergamino cálido acorde al mástil */
+            --bg-app: #efe5cf;
+            --bg-bar: #e3d4b6;
+            --border-bar: #c9b593;
+            --text-main: #2d241e;
+            --text-muted: #6e5f4f;
+
+            /* Acentos */
+            --root-color: #d94136;
+            --root-text: #ffffff;
+            --relative-bg: #dbeafe;
+            --relative-border: #3b82f6;
+            --note-active-bg: #efb82e;
+            --note-active-text: #1e1b18;
+            --accent-blue: #2f6fad;
+
+            /* Diagrama del mástil (estilo cálido de referencia) */
+            --fret-wire: #b3a48e;
+            --nut-color: #2d241e;
+            --bg-wood-1: #f5ebd6;
+            --bg-wood-2: #ede0c6;
+            --inlay-color: rgba(138, 122, 99, 0.34);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-app);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Aviso de rotación en móvil vertical */
+        .rotate-notice {
+            display: none;
+            background: #dccaa6;
+            color: #3d3126;
+            font-size: 12px;
+            text-align: center;
+            padding: 6px 12px;
+            border-bottom: 1px solid var(--border-bar);
+        }
+
+        @media (max-width: 600px) and (orientation: portrait) {
+            .rotate-notice {
+                display: block;
+            }
+        }
+
+        /* Barra superior en una sola línea */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 12px;
+            background: var(--bg-bar);
+            border-bottom: 1px solid var(--border-bar);
+            overflow-x: auto;
+            white-space: nowrap;
+            scrollbar-width: none;
+        }
+
+        .toolbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        /* Selector de tonalidad en 2 filas de 6 */
+        #key-selector {
+            display: grid;
+            grid-template-columns: repeat(6, auto);
+            gap: 4px;
+        }
+
+        /* Desplegable central de escala/triada */
+        .scale-select {
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 13px;
+            padding: 7px 12px;
+            border-radius: 8px;
+            border: 1px solid #bca782;
+            background: #f5ebd6;
+            color: #2d241e;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(45, 36, 30, 0.08);
+            outline: none;
+        }
+
+        .scale-select:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 2px rgba(47, 111, 173, 0.22);
+        }
+
+        .right-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .btn {
+            font-family: inherit;
+            font-weight: 700;
+            font-size: 12px;
+            padding: 6px 9px;
+            border-radius: 8px;
+            border: 1px solid #bca782;
+            background: #f5ebd6;
+            color: #3a2e25;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            min-width: 30px;
+            text-align: center;
+            box-shadow: 0 1px 2px rgba(45, 36, 30, 0.08);
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Tónica seleccionada */
+        .btn.key-btn.active {
+            background: var(--root-color);
+            border-color: #b53027;
+            color: #fff;
+            box-shadow: 0 0 0 2px rgba(217, 65, 54, 0.28);
+        }
+
+        /* Relativa mayor atenuada */
+        .btn.key-btn.relative {
+            background: var(--relative-bg);
+            border-color: var(--relative-border);
+            color: #1e40af;
+        }
+
+        /* Botones de patrón 1-5 */
+        .btn.pattern-btn.active {
+            background: var(--accent-blue);
+            border-color: #24578a;
+            color: #fff;
+        }
+
+        /* Botones Notas / Intervalos */
+        #display-selector {
+            gap: 0;
+        }
+
+        .btn.display-btn {
+            font-size: 16px;
+            line-height: 1;
+            padding: 5px 10px;
+            min-width: 34px;
+            border-radius: 0;
+        }
+
+        .btn.display-btn:first-child {
+            border-radius: 8px 0 0 8px;
+        }
+
+        .btn.display-btn:last-child {
+            border-radius: 0 8px 8px 0;
+            margin-left: -1px;
+        }
+
+        .btn.display-btn.active {
+            background: #2f7d5b;
+            border-color: #246347;
+            color: #fff;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Escenario del mástil */
+        .fretboard-stage {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            background: radial-gradient(circle at center, #f4ebda 0%, #e7dac0 100%);
+        }
+
+        .fretboard-wrapper {
+            display: flex;
+            flex-direction: column;
+            min-width: max-content;
+        }
+
+        .fretboard-wood {
+            position: relative;
+            background: var(--bg-wood-1);
+            border: 2px solid #c9b593;
+            border-radius: 10px;
+            box-shadow: 0 10px 26px rgba(61, 49, 38, 0.16);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Inlays */
+        .inlay-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            display: flex;
+        }
+
+        .inlay-cell {
+            height: 100%;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 28%;
+        }
+
+        .inlay-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--inlay-color);
+        }
+
+        /* Cuerdas */
+        .string-row {
+            position: relative;
+            display: flex;
+            align-items: center;
+            height: 44px;
+            z-index: 1;
+        }
+
+        .string-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            z-index: 1;
+            background: #6e6253;
+        }
+
+        .fret-cell {
+            height: 100%;
+            flex-shrink: 0;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-right: 1.5px solid var(--fret-wire);
+            z-index: 2;
+        }
+
+        .fret-cell.fret-0 {
+            background: #e9dbc0;
+            border-right: 6px solid var(--nut-color);
+        }
+
+        /* Marcadores de nota en forma de círculo */
+        .note-marker {
+            position: relative;
+            z-index: 3;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            cursor: pointer;
+            background: var(--note-active-bg);
+            color: var(--note-active-text);
+            border: 1.5px solid #d49d1a;
+            box-shadow: 0 2px 5px rgba(45, 36, 30, 0.2);
+            transition: transform 0.1s ease, opacity 0.2s ease, background 0.15s ease;
+        }
+
+        .note-marker:active {
+            transform: scale(0.92);
+        }
+
+        .note-marker.is-root {
+            background: var(--root-color);
+            border-color: #b91c1c;
+            color: var(--root-text);
+        }
+
+        /* Notas añadidas a la pentatónica (2ª y 6ª / b6) ligeramente más claras */
+        .note-marker.is-added {
+            background: #f6dc8b;
+            border-color: #e0be5a;
+            color: #3a3022;
+        }
+
+        .note-marker.dimmed {
+            opacity: 0.2;
+            background: #a89882;
+            border-color: #8a7a63;
+            color: #ffffff;
+            box-shadow: none;
+        }
+
+        .note-marker.is-root.dimmed {
+            background: var(--root-color);
+            opacity: 0.24;
+        }
+
+        .note-marker .int-sep {
+            opacity: 0.5;
+            font-weight: 600;
+            font-size: 10px;
+        }
+
+        .note-marker .int-txt {
+            font-size: 11px;
+            font-weight: 700;
+            color: #423309;
+        }
+
+        .note-marker.is-root .int-txt {
+            color: #fee2e2;
+        }
+
+        /* Números de traste */
+        .fret-numbers {
+            display: flex;
+            margin-top: 8px;
+        }
+
+        .fret-num {
+            flex-shrink: 0;
+            text-align: center;
+            font-size: 16px;
+            font-weight: 700;
+            color: #8a7a63;
+        }
+
+        .fret-num.marker-fret {
+            font-size: 18px;
+            color: #2d241e;
+        }
+
+        /* Pie minimalista con última nota tocada */
+        .footer-bar {
+            padding: 6px 14px;
+            background: var(--bg-bar);
+            border-top: 1px solid var(--border-bar);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .footer-note {
+            color: var(--text-main);
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="rotate-notice">
+        Gira el móvil en horizontal para ver mejor todo el mástil
+    </div>
+
+    <!-- Barra superior en una sola línea -->
+    <div class="toolbar">
+        <!-- Izquierda: Selector de notas en 2 filas de 6 (CDEFGAB) -->
+        <div class="control-group" id="key-selector"></div>
+
+        <!-- Centro: Selector de escala / triada -->
+        <select class="scale-select" id="scale-selector" aria-label="Tipo de escala o triada">
+            <option value="pent_minor" selected>Pentatónica Menor</option>
+            <option value="pent_major">Pentatónica Mayor</option>
+            <option value="triad_minor">Triada Menor</option>
+            <option value="triad_major">Triada Mayor</option>
+            <option value="scale_minor">Menor</option>
+            <option value="scale_major">Mayor</option>
+        </select>
+
+        <!-- Derecha: Patrones 1-5 + Toggle Notas / Intervalos -->
+        <div class="right-controls">
+            <div class="control-group" id="pattern-selector"></div>
+            <div class="control-group" id="display-selector">
+                <button class="btn display-btn active" id="btn-show-notes" type="button" title="Notas" aria-label="Notas">♪</button>
+                <button class="btn display-btn" id="btn-show-intervals" type="button" title="Intervalos" aria-label="Intervalos">♭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Escenario del mástil -->
+    <div class="fretboard-stage">
+        <div class="fretboard-wrapper">
+            <div class="fretboard-wood" id="fretboard"></div>
+            <div class="fret-numbers" id="fret-numbers"></div>
+        </div>
+    </div>
+
+    <div class="footer-bar">
+        <span class="footer-note" id="last-played">—</span>
+    </div>
+
+    <script>
+        // --- Datos musicales ---
+        const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+        // Definición de escalas y triadas (semitonos desde la tónica -> etiqueta de intervalo)
+        const SCALES = {
+            pent_minor: {
+                intervals: { 0: 'R', 3: 'b3', 5: '4', 7: '5', 10: 'b7' },
+                isMajor: false
+            },
+            pent_major: {
+                intervals: { 0: 'R', 2: '2', 4: '3', 7: '5', 9: '6' },
+                isMajor: true
+            },
+            triad_minor: {
+                intervals: { 0: 'R', 3: 'b3', 7: '5' },
+                isMajor: false
+            },
+            triad_major: {
+                intervals: { 0: 'R', 4: '3', 7: '5' },
+                isMajor: true
+            },
+            scale_minor: {
+                intervals: { 0: 'R', 2: '2', 3: 'b3', 5: '4', 7: '5', 8: 'b6', 10: 'b7' },
+                isMajor: false
+            },
+            scale_major: {
+                intervals: { 0: 'R', 2: '2', 4: '3', 5: '4', 7: '5', 9: '6', 11: '7' },
+                isMajor: true
+            }
+        };
+
+        // Afinación estándar de la 1ª (E agudo) a la 6ª (E grave)
+        const STRING_TUNING = [4, 11, 7, 2, 9, 4]; // E, B, G, D, A, E
+        const STRING_OPEN_MIDI = [64, 59, 55, 50, 45, 40];
+        const STRING_THICKNESS = [1.1, 1.4, 1.8, 2.2, 2.7, 3.2];
+        const NUM_FRETS = 15; // 0 a 15
+        const INLAY_FRETS = [3, 5, 7, 9, 12, 15];
+
+        // 5 cajas clásicas de pentatónica menor (offsets desde la tónica en la 6ª cuerda)
+        // Índice 0 = 1ª cuerda (e), Índice 5 = 6ª cuerda (E)
+        // Cada cuerda tiene exactamente 2 notas de la pentatónica menor
+        const MINOR_BOXES = {
+            1: [[0, 3], [0, 3], [0, 2], [0, 2], [0, 2], [0, 3]],
+            2: [[3, 5], [3, 5], [2, 4], [2, 5], [2, 5], [3, 5]],
+            3: [[5, 7], [5, 8], [4, 7], [5, 7], [5, 7], [5, 7]],
+            4: [[7, 10], [8, 10], [7, 9], [7, 9], [7, 10], [7, 10]],
+            5: [[10, 12], [10, 12], [9, 12], [9, 12], [10, 12], [10, 12]]
+        };
+
+        // Estado
+        let currentRoot = 9; // A por defecto
+        let currentScale = 'pent_minor';
+        let selectedPatterns = new Set(); // Vacío = todos visibles
+        let showNotes = true;
+        let showIntervals = false;
+
+        // Web Audio API
+        let audioCtx = null;
+        function playMidiNote(midi) {
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const freq = 440 * Math.pow(2, (midi - 69) / 12);
+                const now = audioCtx.currentTime;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.exponentialRampToValueAtTime(0.28, now + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.8);
+            } catch (e) {
+                // Silenciar si el navegador bloquea el audio
+            }
+        }
+
+        // Calcula el ancho de cada traste (0..15)
+        function getFretWidth(fret) {
+            if (fret === 0) return 50;
+            const base = window.innerWidth < 700 ? 54 : 62;
+            return Math.max(42, Math.round(base - fret * 0.9));
+        }
+
+        // Devuelve un Set con claves "stringIdx-fret" que pertenecen a los patrones activos
+        function getPatternNotesSet() {
+            const set = new Set();
+            if (selectedPatterns.size === 0) return set;
+
+            const scaleDef = SCALES[currentScale];
+            // Para modos mayores usamos la relativa menor como ancla de las 5 cajas CAGED
+            const anchorRoot = scaleDef.isMajor ? (currentRoot + 9) % 12 : currentRoot;
+            const baseFret = (anchorRoot - 4 + 12) % 12;
+
+            selectedPatterns.forEach((patternNum) => {
+                const box = MINOR_BOXES[patternNum];
+                if (!box) return;
+
+                // Definimos la ventana horizontal (rango de trastes) de cada caja
+                const allOffsets = box.flat();
+                const minOff = Math.min(...allOffsets);
+                const maxOff = Math.max(...allOffsets);
+
+                // Para escalas de 7 notas ampliamos 1 traste la ventana para cubrir las notas añadidas
+                const isFullScale = currentScale === 'scale_minor' || currentScale === 'scale_major';
+                const low = baseFret + minOff - (isFullScale ? 1 : 0);
+                const high = baseFret + maxOff + (isFullScale ? 1 : 0);
+
+                STRING_TUNING.forEach((openNote, sIdx) => {
+                    for (let f = 0; f <= NUM_FRETS; f++) {
+                        // Incluir la caja principal y sus repeticiones por octava (±12 trastes)
+                        const inBox = (f >= low && f <= high) ||
+                                      (f >= low - 12 && f <= high - 12) ||
+                                      (f >= low + 12 && f <= high + 12);
+                        if (!inBox) continue;
+
+                        const noteIdx = (openNote + f) % 12;
+                        const semitones = (noteIdx - currentRoot + 12) % 12;
+                        if (scaleDef.intervals[semitones]) {
+                            set.add(`${sIdx}-${f}`);
+                        }
+                    }
+                });
+            });
+
+            return set;
+        }
+
+        function initControls() {
+            // 1. Selector de notas
+            const keyContainer = document.getElementById('key-selector');
+            NOTES.forEach((name, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn key-btn';
+                btn.textContent = name;
+                btn.dataset.note = idx;
+                btn.addEventListener('click', () => {
+                    currentRoot = idx;
+                    updateKeyButtons();
+                    renderFretboard();
+                });
+                keyContainer.appendChild(btn);
+            });
+
+            // Desplegable de escala / triada
+            const scaleSelect = document.getElementById('scale-selector');
+            scaleSelect.addEventListener('change', (e) => {
+                currentScale = e.target.value;
+                updateKeyButtons();
+                renderFretboard();
+            });
+
+            // 2. Selector de patrones 1-5 (multi-selección)
+            const patternContainer = document.getElementById('pattern-selector');
+            for (let p = 1; p <= 5; p++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn pattern-btn';
+                btn.textContent = String(p);
+                btn.dataset.pattern = p;
+                btn.addEventListener('click', () => {
+                    if (selectedPatterns.has(p)) {
+                        selectedPatterns.delete(p);
+                        btn.classList.remove('active');
+                    } else {
+                        selectedPatterns.add(p);
+                        btn.classList.add('active');
+                    }
+                    renderFretboard();
+                });
+                patternContainer.appendChild(btn);
+            }
+
+            // 3. Dos botones excluyentes: Notas / Intervalos (solo 1 activo a la vez)
+            const btnNotes = document.getElementById('btn-show-notes');
+            const btnIntervals = document.getElementById('btn-show-intervals');
+
+            btnNotes.addEventListener('click', () => {
+                if (showNotes && !showIntervals) return;
+                showNotes = true;
+                showIntervals = false;
+                btnNotes.classList.add('active');
+                btnIntervals.classList.remove('active');
+                renderFretboard();
+            });
+
+            btnIntervals.addEventListener('click', () => {
+                if (showIntervals && !showNotes) return;
+                showNotes = false;
+                showIntervals = true;
+                btnIntervals.classList.add('active');
+                btnNotes.classList.remove('active');
+                renderFretboard();
+            });
+
+            updateKeyButtons();
+        }
+
+        function updateKeyButtons() {
+            const isMajor = SCALES[currentScale].isMajor;
+            const relativeKey = isMajor ? (currentRoot + 9) % 12 : (currentRoot + 3) % 12;
+            document.querySelectorAll('.key-btn').forEach((btn) => {
+                const n = Number(btn.dataset.note);
+                btn.classList.toggle('active', n === currentRoot);
+                btn.classList.toggle('relative', n === relativeKey && n !== currentRoot);
+            });
+        }
+
+        function renderFretboard() {
+            const board = document.getElementById('fretboard');
+            const numbers = document.getElementById('fret-numbers');
+            board.innerHTML = '';
+            numbers.innerHTML = '';
+
+            const scaleDef = SCALES[currentScale];
+            const activeSet = getPatternNotesSet();
+            const hasFilter = selectedPatterns.size > 0;
+
+            // Capa de inlays
+            const inlayLayer = document.createElement('div');
+            inlayLayer.className = 'inlay-layer';
+            for (let f = 0; f <= NUM_FRETS; f++) {
+                const cell = document.createElement('div');
+                cell.className = 'inlay-cell';
+                cell.style.width = `${getFretWidth(f)}px`;
+                if (INLAY_FRETS.includes(f)) {
+                    const dot1 = document.createElement('div');
+                    dot1.className = 'inlay-dot';
+                    cell.appendChild(dot1);
+                    if (f === 12) {
+                        const dot2 = document.createElement('div');
+                        dot2.className = 'inlay-dot';
+                        cell.appendChild(dot2);
+                    }
+                }
+                inlayLayer.appendChild(cell);
+            }
+            board.appendChild(inlayLayer);
+
+            // Cuerdas y trastes
+            STRING_TUNING.forEach((openNote, sIdx) => {
+                const row = document.createElement('div');
+                row.className = 'string-row';
+
+                const line = document.createElement('div');
+                line.className = 'string-line';
+                line.style.height = `${STRING_THICKNESS[sIdx]}px`;
+                row.appendChild(line);
+
+                for (let f = 0; f <= NUM_FRETS; f++) {
+                    const cell = document.createElement('div');
+                    cell.className = `fret-cell${f === 0 ? ' fret-0' : ''}`;
+                    cell.style.width = `${getFretWidth(f)}px`;
+
+                    const noteIdx = (openNote + f) % 12;
+                    const semitones = (noteIdx - currentRoot + 12) % 12;
+                    const intervalLabel = scaleDef.intervals[semitones];
+
+                    if (intervalLabel) {
+                        const noteName = NOTES[noteIdx];
+                        const isRoot = semitones === 0;
+                        const isAdded =
+                            (currentScale === 'scale_minor' && (semitones === 2 || semitones === 8)) ||
+                            (currentScale === 'scale_major' && (semitones === 5 || semitones === 11));
+                        const isDimmed = hasFilter && !activeSet.has(`${sIdx}-${f}`);
+
+                        const marker = document.createElement('div');
+                        marker.className = 'note-marker';
+                        if (isRoot) marker.classList.add('is-root');
+                        else if (isAdded) marker.classList.add('is-added');
+                        if (isDimmed) marker.classList.add('dimmed');
+
+                        if (showNotes) {
+                            marker.textContent = noteName;
+                        } else {
+                            marker.textContent = intervalLabel;
+                        }
+
+                        const midi = STRING_OPEN_MIDI[sIdx] + f;
+                        marker.addEventListener('click', () => {
+                            playMidiNote(midi);
+                            document.getElementById('last-played').textContent =
+                                `${noteName} (${intervalLabel}) · Cuerda ${sIdx + 1}, Traste ${f}`;
+                        });
+
+                        cell.appendChild(marker);
+                    }
+
+                    row.appendChild(cell);
+                }
+
+                board.appendChild(row);
+            });
+
+            // Números de traste
+            for (let f = 0; f <= NUM_FRETS; f++) {
+                const num = document.createElement('div');
+                num.className = `fret-num${INLAY_FRETS.includes(f) ? ' marker-fret' : ''}`;
+                num.style.width = `${getFretWidth(f)}px`;
+                num.textContent = f === 0 ? '0' : String(f);
+                numbers.appendChild(num);
+            }
+        }
+
+        window.addEventListener('resize', renderFretboard);
+        window.addEventListener('DOMContentLoaded', () => {
+            initControls();
+            renderFretboard();
+        });
+    </script>
+</body>
+</html>
