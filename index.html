@@ -205,8 +205,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 14px;
-            overflow-x: auto;
+            padding: 10px 8px;
+            overflow-x: hidden;
             overflow-y: hidden;
             background: radial-gradient(circle at center, #f4ebda 0%, #e7dac0 100%);
         }
@@ -214,7 +214,9 @@
         .fretboard-wrapper {
             display: flex;
             flex-direction: column;
-            min-width: max-content;
+            width: 100%;
+            max-width: 1120px;
+            min-width: 0;
         }
 
         .fretboard-wood {
@@ -347,20 +349,12 @@
             font-size: 10px;
         }
 
-        .note-marker .int-txt {
-            font-size: 11px;
-            font-weight: 700;
-            color: #423309;
-        }
-
-        .note-marker.is-root .int-txt {
-            color: #fee2e2;
-        }
-
-        /* Números de traste */
+        /* Números de traste en fila horizontal debajo del mástil */
         .fret-numbers {
             display: flex;
+            align-items: center;
             margin-top: 8px;
+            width: 100%;
         }
 
         .fret-num {
@@ -368,29 +362,73 @@
             text-align: center;
             font-size: 16px;
             font-weight: 700;
-            color: #8a7a63;
+            color: var(--text-muted);
+            line-height: 1.2;
         }
 
         .fret-num.marker-fret {
             font-size: 18px;
-            color: #2d241e;
+            font-weight: 800;
+            color: var(--text-main);
         }
 
-        /* Pie minimalista con última nota tocada */
+        /* Pie de página */
         .footer-bar {
-            padding: 6px 14px;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            padding: 8px 16px;
             background: var(--bg-bar);
             border-top: 1px solid var(--border-bar);
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
             font-size: 12px;
+            font-weight: 600;
             color: var(--text-muted);
         }
 
-        .footer-note {
-            color: var(--text-main);
-            font-weight: 700;
+        @media (max-width: 950px) {
+            .toolbar {
+                padding: 6px 8px;
+                gap: 6px;
+            }
+            .string-row {
+                height: 36px;
+            }
+            .note-marker {
+                width: 26px;
+                height: 26px;
+                font-size: 11px;
+                border-width: 1px;
+            }
+            .inlay-dot {
+                width: 10px;
+                height: 10px;
+            }
+            .fret-num {
+                font-size: 12px;
+            }
+            .fret-num.marker-fret {
+                font-size: 13px;
+            }
+        }
+
+        @media (max-height: 450px) and (orientation: landscape) {
+            .toolbar {
+                padding: 4px 8px;
+            }
+            .string-row {
+                height: 31px;
+            }
+            .note-marker {
+                width: 24px;
+                height: 24px;
+                font-size: 10.5px;
+            }
+            .fret-numbers {
+                margin-top: 4px;
+            }
+            .footer-bar {
+                padding: 4px 10px;
+            }
         }
     </style>
 </head>
@@ -526,11 +564,14 @@
             }
         }
 
-        // Calcula el ancho de cada traste (0..15)
+        // Calcula el ancho de cada traste (0..15) para que quepa completo en cualquier pantalla
         function getFretWidth(fret) {
-            if (fret === 0) return 50;
-            const base = window.innerWidth < 700 ? 54 : 62;
-            return Math.max(42, Math.round(base - fret * 0.9));
+            const stagePadding = window.innerWidth < 700 ? 16 : 24;
+            const available = Math.min(1120, Math.max(320, window.innerWidth - stagePadding));
+            // Pesos proporcionales: traste 0 ligeramente más estrecho, trastes altos más compactos
+            const weights = [0.78, 1.12, 1.09, 1.06, 1.03, 1.0, 0.98, 0.96, 0.94, 0.92, 0.90, 0.88, 0.86, 0.84, 0.82, 0.80];
+            const totalWeight = weights.reduce((a, b) => a + b, 0);
+            return (weights[fret] / totalWeight) * available;
         }
 
         // Devuelve un Set con claves "stringIdx-fret" que pertenecen a los patrones activos
