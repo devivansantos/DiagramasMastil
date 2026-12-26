@@ -45,7 +45,8 @@
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             background: var(--bg-app);
             color: var(--text-main);
-            min-height: 100vh;
+            height: 100vh;
+            height: 100dvh;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -202,12 +203,12 @@
         /* Escenario del mástil */
         .fretboard-stage {
             flex: 1;
+            min-height: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 10px 8px;
-            overflow-x: hidden;
-            overflow-y: hidden;
+            padding: 8px 10px;
+            overflow: hidden;
             background: radial-gradient(circle at center, #f4ebda 0%, #e7dac0 100%);
         }
 
@@ -241,7 +242,7 @@
 
         .inlay-cell {
             height: 100%;
-            flex-shrink: 0;
+            min-width: 0;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -278,7 +279,7 @@
 
         .fret-cell {
             height: 100%;
-            flex-shrink: 0;
+            min-width: 0;
             position: relative;
             display: flex;
             align-items: center;
@@ -358,7 +359,7 @@
         }
 
         .fret-num {
-            flex-shrink: 0;
+            min-width: 0;
             text-align: center;
             font-size: 16px;
             font-weight: 700;
@@ -385,49 +386,48 @@
             color: var(--text-muted);
         }
 
-        @media (max-width: 950px) {
+        @media (max-height: 500px) and (orientation: landscape) {
             .toolbar {
-                padding: 6px 8px;
+                padding: 4px 8px;
                 gap: 6px;
             }
+            .btn {
+                padding: 3px 6px;
+                font-size: 11px;
+                min-width: 24px;
+            }
+            .scale-select {
+                padding: 4px 8px;
+                font-size: 11px;
+            }
+            .fretboard-stage {
+                padding: 4px 6px;
+            }
             .string-row {
-                height: 36px;
+                height: 26px;
             }
             .note-marker {
-                width: 26px;
-                height: 26px;
-                font-size: 11px;
+                width: 21px;
+                height: 21px;
+                font-size: 9.5px;
                 border-width: 1px;
             }
             .inlay-dot {
-                width: 10px;
-                height: 10px;
-            }
-            .fret-num {
-                font-size: 12px;
-            }
-            .fret-num.marker-fret {
-                font-size: 13px;
-            }
-        }
-
-        @media (max-height: 450px) and (orientation: landscape) {
-            .toolbar {
-                padding: 4px 8px;
-            }
-            .string-row {
-                height: 31px;
-            }
-            .note-marker {
-                width: 24px;
-                height: 24px;
-                font-size: 10.5px;
+                width: 8px;
+                height: 8px;
             }
             .fret-numbers {
-                margin-top: 4px;
+                margin-top: 3px;
+            }
+            .fret-num {
+                font-size: 11px;
+            }
+            .fret-num.marker-fret {
+                font-size: 12px;
             }
             .footer-bar {
-                padding: 4px 10px;
+                padding: 3px 10px;
+                font-size: 11px;
             }
         }
     </style>
@@ -506,6 +506,13 @@
                 isMajor: true
             }
         };
+
+        // Pesos proporcionales de los trastes 0..15 para que SIEMPRE sumen el 100% del ancho disponible
+        const FRET_WEIGHTS = [0.78, 1.12, 1.09, 1.06, 1.03, 1.0, 0.98, 0.96, 0.94, 0.92, 0.90, 0.88, 0.86, 0.84, 0.82, 0.80];
+
+        function applyFretFlex(el, fret) {
+            el.style.flex = `${FRET_WEIGHTS[fret]} 0 0%`;
+        }
 
         // Afinación estándar de la 1ª (E agudo) a la 6ª (E grave)
         const STRING_TUNING = [4, 11, 7, 2, 9, 4]; // E, B, G, D, A, E
@@ -715,7 +722,7 @@
             for (let f = 0; f <= NUM_FRETS; f++) {
                 const cell = document.createElement('div');
                 cell.className = 'inlay-cell';
-                cell.style.width = `${getFretWidth(f)}px`;
+                applyFretFlex(cell, f);
                 if (INLAY_FRETS.includes(f)) {
                     const dot1 = document.createElement('div');
                     dot1.className = 'inlay-dot';
@@ -743,7 +750,7 @@
                 for (let f = 0; f <= NUM_FRETS; f++) {
                     const cell = document.createElement('div');
                     cell.className = `fret-cell${f === 0 ? ' fret-0' : ''}`;
-                    cell.style.width = `${getFretWidth(f)}px`;
+                    applyFretFlex(cell, f);
 
                     const noteIdx = (openNote + f) % 12;
                     const semitones = (noteIdx - currentRoot + 12) % 12;
@@ -789,7 +796,7 @@
             for (let f = 0; f <= NUM_FRETS; f++) {
                 const num = document.createElement('div');
                 num.className = `fret-num${INLAY_FRETS.includes(f) ? ' marker-fret' : ''}`;
-                num.style.width = `${getFretWidth(f)}px`;
+                applyFretFlex(num, f);
                 num.textContent = f === 0 ? '0' : String(f);
                 numbers.appendChild(num);
             }
